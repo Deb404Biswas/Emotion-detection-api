@@ -11,7 +11,8 @@ from google.genai import types
 from typing import List
 
 router=APIRouter(
-    prefix='/api/v1/emotions'
+    prefix='/api/v1/emotions',
+    tags=['Emotions']
 )
 
 load_dotenv(find_dotenv())
@@ -100,6 +101,7 @@ async def update_emotion_id(id:str):
     emotion=await emotion_collection.find_one({"_id":_id})
     if emotion is None:
         raise HTTPException(status_code=404, detail=f"The id: {id} is not present")
+    
     
     
     
