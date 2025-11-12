@@ -88,6 +88,29 @@ async def update_emotion_id(id:str, image:UploadFile):
     emotion=await emotion_collection.find_one({"_id":_id})
     if emotion is None:
         raise HTTPException(status_code=404, detail=f"The id: {id} is not present")
+    result=await ImageAnalysis.emotion_detection(image)
+    if result=='Not a person' or result=='Not a clear image':
+        raise HTTPException(status_code=400,detail=f"{image.filename} is '{result}'")
+    comma=result.find(',')
+    emotion=result[0:comma]
+    emoji=result[-1]
+    
+    doc={
+        "emotion":emotion,
+        "filename":image.filename,
+        "emoji": emoji,
+        "created_at": datetime.now(),
+        "metadata":{
+            "image_size": image.size
+        }
+    }
+    
+    await emotion_collection.update_one(
+        {"_id":id},
+        {"$set": doc}
+    )
+    
+    return {f"The new updated record is as follows:\n{doc}"}
     
     
 @router.delete("/{id}")
