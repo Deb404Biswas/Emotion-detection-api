@@ -17,7 +17,7 @@ router=APIRouter(
     tags=['Auth']
 )
 
-bcrypt_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
+pwd_context = CryptContext(schemes=['argon2'], deprecated='auto')
 oauth2_bearer = OAuth2PasswordBearer(tokenUrl='auth/token')
 
 load_dotenv(find_dotenv())
@@ -41,16 +41,16 @@ class UserRequest(BaseModel):
     username: str
     password: str
 
-def user_authentication(username,password):
-    user = user_collection.find_one({"username": username})
+async def user_authentication(username,password):
+    user = await user_collection.find_one({"username": username})
     if user is None:
         raise HTTPException(status_code=404,detail=f"{username} not found")
-    if not bcrypt_context.verify(password,user.hashed_password):
+    if not pwd_context.verify(password,user["hashed_password"]):
         raise HTTPException(status_code=401,detail="Unauthorised User")
-    return True
+    return user
 
 def create_access_token(form_username:str ,id: ObjectId,expires_delta: timedelta):
-    encode = {'sub': form_username, 'id' : id}
+    encode = {'sub': form_username, 'id' : str(id)}
     expires = datetime.now(timezone.utc) + expires_delta
     encode.update({'exp': expires})
     return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
@@ -59,11 +59,11 @@ async def get_current_user(token : Annotated[str, Depends(oauth2_bearer)]):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username: str = payload.get('sub')
-        user_id: ObjectId = payload.get('id')
+        user_id: str = payload.get('id')
         if username is None or user_id is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                                 detail='Could not validate user.')
-        return {'username': username, '_id': user_id}
+        return {'username': username, '_id': ObjectId(user_id)}
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail='Could not validate user.')
@@ -75,7 +75,7 @@ async def create_new_user(user_req: UserRequest):
         raise HTTPException(status_code=400,detail=f"{user_req.username} already exists.")
     doc={
         "username":user_req.username,
-        "hashed_password": bcrypt_context.hash(user_req.password),
+        "hashed_password": pwd_context.hash(user_req.password),
         "created_at": datetime.now()
     }
     await user_collection.insert_one(doc)
@@ -84,9 +84,6 @@ async def create_new_user(user_req: UserRequest):
 @router.post("/token",response_model=Token)
 async def login_with_accessToken(form_data : Annotated[OAuth2PasswordRequestForm,Depends()]):
     user=await user_authentication(form_data.username, form_data.password)
-    if user is False:
-        return HTTPException(status_code=401, detail="Cannot authorise user")
-    user_indb=user_collection.find_one({"username":form_data.username})
-    token=create_access_token(form_data.username,user_indb["_id"],timedelta(minutes=20))
     
+    token=create_access_token(user["username"],user["_id"],timedelta(minutes=20))
     return {'access_token': token, 'token_type': 'bearer'}
