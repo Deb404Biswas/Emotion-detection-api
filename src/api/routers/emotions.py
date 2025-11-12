@@ -31,9 +31,12 @@ user_collection=emotion_project_db["users"]
 
 @router.get("/", status_code=status.HTTP_200_OK)
 async def retrieve_emotions():
-    cursor=await emotion_collection.find({})
+    cursor=emotion_collection.find({})
     emotions=[]
     async for emotion in cursor:
+        emotion["_id"]=str(emotion.pop("_id"))
+        if "user_id" in emotion:
+            emotion["user_id"]=str(emotion.pop("user_id"))
         emotions.append(emotion)
     return emotions
     
@@ -43,6 +46,9 @@ async def retrieve_emotions_id(id:str):
     emotion=await emotion_collection.find_one({"_id":_id})
     if emotion is None:
         raise HTTPException(status_code=404,detail=f"The id: {id} is not present")
+    emotion['_id']=str(emotion.pop('_id'))
+    if 'user_id' in emotion:
+        emotion['user_id']=str(emotion.pop('user_id'))
     return emotion
 
 @router.post("/",status_code=status.HTTP_201_CREATED)
