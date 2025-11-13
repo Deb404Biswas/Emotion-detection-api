@@ -1,16 +1,14 @@
 from fastapi import APIRouter,HTTPException,Depends
-import os
 from starlette import status
 from pydantic import BaseModel
 from dotenv import load_dotenv,find_dotenv
-from pymongo import AsyncMongoClient
-from jose import jwt,JWTError
 from passlib.context import CryptContext
-import datetime
 from fastapi.security import OAuth2PasswordRequestForm,OAuth2PasswordBearer
 from typing import Annotated
-from datetime import timedelta, datetime, timezone
+from datetime import timedelta, datetime
 from bson.objectid import ObjectId
+from dependencies.database import DatabaseConnect
+from dependencies.auth import JWT_logic
 
 router=APIRouter(
     prefix="/auth",
@@ -21,17 +19,12 @@ pwd_context = CryptContext(schemes=['argon2'], deprecated='auto')
 oauth2_bearer = OAuth2PasswordBearer(tokenUrl='auth/token')
 
 load_dotenv(find_dotenv())
-mongo_password = os.environ.get("MONGO_PASS")
 
-connection_string = f"mongodb+srv://Debdwaipayan:{mongo_password}@internship.3kcwior.mongodb.net/?tls=true&tlsAllowInvalidCertificates=true&appName=Internship"
-client = AsyncMongoClient(connection_string)
+client = DatabaseConnect.mongo_connect()
 
 emotion_project_db=client["emotions-detection"]
 emotion_collection=emotion_project_db["emotions"]
 user_collection=emotion_project_db["users"]
-
-ALGORITHM=os.environ.get("JWT_ALGORITHM")
-SECRET_KEY=os.environ.get("JWT_SECRET_KEY")
 
 class Token(BaseModel):
     access_token: str
@@ -50,24 +43,10 @@ async def user_authentication(username,password):
     return user
 
 def create_access_token(form_username:str ,id: ObjectId,expires_delta: timedelta):
-    encode = {'sub': form_username, 'id' : str(id)}
-    expires = datetime.now(timezone.utc) + expires_delta
-    encode.update({'exp': expires})
-    return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
+    return JWT_logic.jwt_encode(form_username,id,expires_delta)
 
 async def get_current_user(token : Annotated[str, Depends(oauth2_bearer)]):
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username: str = payload.get('sub')
-        user_id: str = payload.get('id')
-        if username is None or user_id is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
-                                detail='Could not validate user.')
-        return {'username': username, '_id': ObjectId(user_id)}
-    except JWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
-                            detail='Could not validate user.')
-    
+    return await JWT_logic.jwt_authorisation(token)
     
 @router.post("/register",status_code=status.HTTP_201_CREATED)
 async def create_new_user(user_req: UserRequest):
@@ -84,6 +63,5 @@ async def create_new_user(user_req: UserRequest):
 @router.post("/token",response_model=Token)
 async def login_with_accessToken(form_data : Annotated[OAuth2PasswordRequestForm,Depends()]):
     user=await user_authentication(form_data.username, form_data.password)
-    
     token=create_access_token(user["username"],user["_id"],timedelta(minutes=20))
     return {'access_token': token, 'token_type': 'bearer'}

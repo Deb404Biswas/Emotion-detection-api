@@ -1,14 +1,15 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, UploadFile, Depends
-import os
 from starlette import status
-from dotenv import load_dotenv,find_dotenv
-from pymongo import AsyncMongoClient
 from pydantic import BaseModel
 from bson.objectid import ObjectId
 from typing import List, Annotated
-from services.emotion_service import ImageAnalysis
+from services.emotion_service import EmotionAnalysis
 from .auth import get_current_user
+from dependencies.database import DatabaseConnect
+from dotenv import load_dotenv,find_dotenv
+import os
+
 
 router=APIRouter(
     prefix='/api/v1/emotions',
@@ -17,11 +18,10 @@ router=APIRouter(
 
 
 load_dotenv(find_dotenv())
-password = os.environ.get("MONGO_PASS")
 max_image_size = int(os.environ.get("MAX_IMAGE_SIZE"))
 
-connection_string = f"mongodb+srv://Debdwaipayan:{password}@internship.3kcwior.mongodb.net/?tls=true&tlsAllowInvalidCertificates=true&appName=Internship"
-client = AsyncMongoClient(connection_string)
+
+client = DatabaseConnect.mongo_connect()
 
 emotion_project_db=client["emotions-detection"]
 emotion_collection=emotion_project_db["emotions"]
@@ -61,7 +61,9 @@ async def retrieve_emotions_id(id:str,user: current_user):
 async def upload_manymimage_emotion(images:List[UploadFile],user: current_user):
     created_list={}
     for image in images:
-        result =await ImageAnalysis.emotion_detection(image)
+        if image.size > max_image_size:
+            raise HTTPException(status_code=400,detail=f"The image {image.filename} exceeds 10MB")
+        result =await EmotionAnalysis.emotion_detection(image)
         if result=='Not a person' or result=='Not a clear image':
             raise HTTPException(status_code=400,detail=f"{image.filename} is '{result}'")
         
@@ -98,7 +100,10 @@ async def update_emotion_id(id:str, image:UploadFile,user: current_user):
     if user["_id"]!=emotion["user_id"]:
         raise HTTPException(status_code=403,detail=f"The user is not allowed to update the info in emotions id:{id}")
     
-    result=await ImageAnalysis.emotion_detection(image)
+    if image.size > max_image_size:
+        raise HTTPException(status_code=400,detail=f"The image {image.filename} exceeds 10MB")
+    
+    result=await EmotionAnalysis.emotion_detection(image)
     
     if result=='Not a person' or result=='Not a clear image':
         raise HTTPException(status_code=400,detail=f"{image.filename} is '{result}'")

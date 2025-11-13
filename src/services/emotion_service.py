@@ -6,7 +6,7 @@ from dotenv import load_dotenv,find_dotenv
 load_dotenv(find_dotenv())
 gemini_client = genai.Client()
 
-class ImageAnalysis():
+class EmotionAnalysis:
     async def emotion_detection(image):
         prompt="""The image should contain the image of a person. If the image is not of a person\
                 then reply with 'Not a person' , if the image is not clear not blurry or you are not able to analyse it\
