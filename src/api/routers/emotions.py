@@ -1,12 +1,11 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, UploadFile, Depends
 from starlette import status
-from pydantic import BaseModel
 from bson.objectid import ObjectId
 from typing import List, Annotated
 from services.emotion_service import EmotionAnalysis
 from .auth import get_current_user
-from dependencies.database import DatabaseConnect
+from api.dependencies.database import DatabaseConnect
 from dotenv import load_dotenv,find_dotenv
 import os
 
@@ -138,4 +137,4 @@ async def delete_emotion_id(id: str,user: current_user):
     if user["_id"]!=emotion["user_id"]:
         raise HTTPException(status_code=403,detail=f"The user is not allowed to delete the info in emotions id:{id}")
     await emotion_collection.delete_one({"_id":provided_id})
-    return {"The emotion record with id: {id} is deleted"}
+    return {f"The emotion record with id: {id} is deleted"}

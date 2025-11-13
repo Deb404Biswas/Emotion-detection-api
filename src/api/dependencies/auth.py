@@ -8,9 +8,12 @@ from jose import jwt,JWTError
 from fastapi import HTTPException
 from starlette import status
 
-load_dotenv(find_dotenv())
-ALGORITHM=os.environ.get("JWT_ALGORITHM")
-SECRET_KEY=os.environ.get("JWT_SECRET_KEY")
+try: 
+    load_dotenv(find_dotenv())
+    ALGORITHM=os.environ.get("JWT_ALGORITHM")
+    SECRET_KEY=os.environ.get("JWT_SECRET_KEY")
+except Exception as e:
+    raise HTTPException(status_code=500,detail=f"Error: {e}")
 
 class JWT_logic:
     async def jwt_authorisation(token):
@@ -27,7 +30,10 @@ class JWT_logic:
                             detail='Could not validate user.')
     
     def jwt_encode(form_username:str ,id: ObjectId,expires_delta: timedelta):
-        encode = {'sub': form_username, 'id' : str(id)}
-        expires = datetime.now(timezone.utc) + expires_delta
-        encode.update({'exp': expires})
-        return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
+        try:
+            encode = {'sub': form_username, 'id' : str(id)}
+            expires = datetime.now(timezone.utc) + expires_delta
+            encode.update({'exp': expires})
+            return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
+        except JWTError:
+            raise HTTPException(status_code=500,detail="Server error while authentication encoding")

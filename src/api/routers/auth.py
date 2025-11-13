@@ -7,8 +7,8 @@ from fastapi.security import OAuth2PasswordRequestForm,OAuth2PasswordBearer
 from typing import Annotated
 from datetime import timedelta, datetime
 from bson.objectid import ObjectId
-from dependencies.database import DatabaseConnect
-from dependencies.auth import JWT_logic
+from api.dependencies.database import DatabaseConnect
+from api.dependencies.auth import JWT_logic
 
 router=APIRouter(
     prefix="/auth",
