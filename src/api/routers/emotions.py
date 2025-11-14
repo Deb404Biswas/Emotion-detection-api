@@ -3,9 +3,9 @@ from fastapi import APIRouter, HTTPException, UploadFile, Depends
 from starlette import status
 from bson.objectid import ObjectId
 from typing import List, Annotated
-from services.emotion_service import EmotionAnalysis
+from src.services.emotion_service import EmotionAnalysis
 from .auth import get_current_user
-from api.dependencies.database import DatabaseConnect
+from src.api.dependencies.database import DatabaseConnect
 from dotenv import load_dotenv,find_dotenv
 import os
 
