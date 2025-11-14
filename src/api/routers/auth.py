@@ -33,7 +33,7 @@ class Token(BaseModel):
 class UserRequest(BaseModel):
     username: str
     password: str
-
+    
 async def user_authentication(username,password):
     user = await user_collection.find_one({"username": username})
     if user is None:
