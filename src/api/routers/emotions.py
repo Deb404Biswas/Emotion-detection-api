@@ -20,19 +20,11 @@ load_dotenv(find_dotenv())
 max_image_size = int(os.environ.get("MAX_IMAGE_SIZE"))
 
 
-client = DatabaseConnect.mongo_connect()
-
-emotion_project_db=client["emotions-detection"]
-emotion_collection=emotion_project_db["emotions"]
-user_collection=emotion_project_db["users"]
-
-
-
 current_user = Annotated[dict, Depends(get_current_user)]
 
 @router.get("/", status_code=status.HTTP_200_OK)
 async def retrieve_emotions(user: current_user):
-    cursor=emotion_collection.find({})
+    cursor=DatabaseConnect.emotion_collection_find()
     emotions=[]
     async for emotion in cursor:
         if user["_id"] == emotion["user_id"]:
@@ -44,16 +36,19 @@ async def retrieve_emotions(user: current_user):
     
 @router.get("/{id}",status_code=status.HTTP_200_OK)
 async def retrieve_emotions_id(id:str,user: current_user):
-    provided_id=ObjectId(id)
-    emotion=await emotion_collection.find_one({"_id":provided_id})
-    if emotion is None:
-        raise HTTPException(status_code=404,detail=f"The id: {id} is not present")
-    if user["_id"] != emotion["user_id"]:
-        raise HTTPException(status_code=403,detail=f"The user is not allowed to access info with id:{id}")
-    emotion['_id']=str(emotion.pop('_id'))
-    if 'user_id' in emotion:
-        emotion['user_id']=str(emotion.pop('user_id'))
-    return emotion
+    try:
+        provided_id=ObjectId(id)
+        emotion=await DatabaseConnect.emotion_collection_find_one_id(provided_id)
+        if emotion is None:
+            raise HTTPException(status_code=404,detail=f"The id: {id} is not present")
+        if user["_id"] != emotion["user_id"]:
+            raise HTTPException(status_code=403,detail=f"The user is not allowed to access info with id:{id}")
+        emotion['_id']=str(emotion.pop('_id'))
+        if 'user_id' in emotion:
+            emotion['user_id']=str(emotion.pop('user_id'))
+        return emotion
+    except Exception as e:
+        raise HTTPException(status_code=500,detail=f"Unhandled exception:{e}")
     
 
 @router.post("/",status_code=status.HTTP_201_CREATED)
@@ -84,7 +79,7 @@ async def upload_manymimage_emotion(images:List[UploadFile],user: current_user):
                 "image_size":image.size
             }
         }
-        await emotion_collection.insert_one(doc)
+        await DatabaseConnect.emotion_collection_insert_one(doc)
     return created_list
         
 
@@ -92,7 +87,7 @@ async def upload_manymimage_emotion(images:List[UploadFile],user: current_user):
 async def update_emotion_id(id:str, image:UploadFile,user: current_user):
     provided_id=ObjectId(id)
     
-    emotion=await emotion_collection.find_one({"_id":provided_id})
+    emotion=await DatabaseConnect.emotion_collection_find_one_id(provided_id)
     if emotion is None:
         raise HTTPException(status_code=404, detail=f"The id: {id} is not present")
     
@@ -120,10 +115,7 @@ async def update_emotion_id(id:str, image:UploadFile,user: current_user):
         }
     }
     
-    await emotion_collection.update_one(
-        {"_id":provided_id},
-        {"$set": doc}
-    )
+    await DatabaseConnect.emotion_collection_update_one(provided_id,doc)
     
     return {f"The new updated record is as follows:{doc}"}
     
@@ -131,10 +123,10 @@ async def update_emotion_id(id:str, image:UploadFile,user: current_user):
 @router.delete("/{id}")
 async def delete_emotion_id(id: str,user: current_user):
     provided_id=ObjectId(id)
-    emotion=await emotion_collection.find_one({"_id":provided_id})
+    emotion=await DatabaseConnect.emotion_collection_find_one_id(provided_id)
     if emotion is None:
         raise HTTPException(status_code=404,detail=f"The id: {id} is not present")
     if user["_id"]!=emotion["user_id"]:
         raise HTTPException(status_code=403,detail=f"The user is not allowed to delete the info in emotions id:{id}")
-    await emotion_collection.delete_one({"_id":provided_id})
+    await DatabaseConnect.emotion_collection_delete_one(provided_id)
     return {f"The emotion record with id: {id} is deleted"}

@@ -3,6 +3,7 @@ name = "emotion-detection-api"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "asyncio>=4.0.0",
     "datetime>=5.5",
     "fastapi>=0.121.0",
     "google-genai>=1.49.0",

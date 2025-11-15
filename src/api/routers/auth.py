@@ -20,12 +20,6 @@ oauth2_bearer = OAuth2PasswordBearer(tokenUrl='auth/token')
 
 load_dotenv(find_dotenv())
 
-client = DatabaseConnect.mongo_connect()
-
-emotion_project_db=client["emotions-detection"]
-emotion_collection=emotion_project_db["emotions"]
-user_collection=emotion_project_db["users"]
-
 class Token(BaseModel):
     access_token: str
     token_type: str
@@ -35,7 +29,7 @@ class UserRequest(BaseModel):
     password: str
     
 async def user_authentication(username,password):
-    user = await user_collection.find_one({"username": username})
+    user = await DatabaseConnect.user_collection_find_one_username(username)
     if user is None:
         raise HTTPException(status_code=404,detail=f"{username} not found")
     if not pwd_context.verify(password,user["hashed_password"]):
@@ -50,14 +44,14 @@ async def get_current_user(token : Annotated[str, Depends(oauth2_bearer)]):
     
 @router.post("/register",status_code=status.HTTP_201_CREATED)
 async def create_new_user(user_req: UserRequest):
-    if await user_collection.find_one({"username":user_req.username}) is not None:
+    if await DatabaseConnect.user_collection_find_one_username(user_req.username) is not None:
         raise HTTPException(status_code=400,detail=f"{user_req.username} already exists.")
     doc={
         "username":user_req.username,
         "hashed_password": pwd_context.hash(user_req.password),
         "created_at": datetime.now()
     }
-    await user_collection.insert_one(doc)
+    await DatabaseConnect.user_collection_insert_one(doc)
     return {f"New user with username: {user_req.username} added to database. Remember your password!"}
 
 @router.post("/token",response_model=Token)
