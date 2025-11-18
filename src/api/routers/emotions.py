@@ -9,7 +9,6 @@ from src.api.dependencies.database import DatabaseConnect
 from dotenv import load_dotenv,find_dotenv
 import os
 
-
 router=APIRouter(
     prefix='/api/v1/emotions',
     tags=['Emotions']
@@ -54,7 +53,9 @@ async def upload_manymimage_emotion(images:List[UploadFile],user: current_user):
     for image in images:
         if image.size > max_image_size:
             raise HTTPException(status_code=400,detail=f"The image {image.filename} exceeds 10MB")
+
         result =await EmotionAnalysis.emotion_detection(image)
+        
         if result=='Not a person' or result=='Not a clear image':
             raise HTTPException(status_code=400,detail=f"{image.filename} is '{result}'")
         
@@ -80,7 +81,7 @@ async def upload_manymimage_emotion(images:List[UploadFile],user: current_user):
     return created_list
         
 
-@router.put("/{id}")
+@router.put("/{id}",status_code=status.HTTP_200_OK)
 async def update_emotion_id(id:str, image:UploadFile,user: current_user):
     provided_id=ObjectId(id)
     
@@ -114,10 +115,10 @@ async def update_emotion_id(id:str, image:UploadFile,user: current_user):
     
     await DatabaseConnect.emotion_collection_update_one(provided_id,doc)
     
-    return {f"The new updated record is as follows:{doc}"}
+    return doc
     
     
-@router.delete("/{id}")
+@router.delete("/{id}",status_code=status.HTTP_200_OK)
 async def delete_emotion_id(id: str,user: current_user):
     provided_id=ObjectId(id)
     emotion=await DatabaseConnect.emotion_collection_find_one_id(provided_id)
@@ -126,4 +127,4 @@ async def delete_emotion_id(id: str,user: current_user):
     if user["_id"]!=emotion["user_id"]:
         raise HTTPException(status_code=403,detail=f"The user is not allowed to delete the info in emotions id:{id}")
     await DatabaseConnect.emotion_collection_delete_one(provided_id)
-    return {f"The emotion record with id: {id} is deleted"}
+    return f"The emotion record with id: {id} is deleted"
