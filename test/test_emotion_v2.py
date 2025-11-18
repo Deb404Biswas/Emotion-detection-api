@@ -64,7 +64,7 @@ async def mongo_client():
     
     yield client
     
-    client.close()
+    await client.close()
 
 @pytest.fixture(scope="function", autouse=True)
 async def cleanup_database(mongo_client):
@@ -130,7 +130,31 @@ async def test_retrieve_emotion_by_id_invaliduser(client):
     assert response.status_code==403
     
     
-async def upload_manymimage_emotion(client):
-    test_image1=b""
-    response = await client.get("/api/v1/emotions/")
+async def upload_manymimage_emotion_single_pass(client):
+    test_image1=b"fake_image"
+    files = {"images": ("test_image.jpg", test_image1, "image/jpeg")}
+    response = await client.post("/api/v1/emotions/",files=files)
+    assert response.status_code == 201
+    res_data= response.json()
+    assert f"The person in test_image.jpg has the expression" in res_data
+    
+async def upload_manymimage_emotion_mulltiple_pass(client):
+    image1=b"fake_image1"
+    image2=b"fake_image2"
+    files={
+        "images": ("test_image1.jpg", image1, "image/jpeg"),
+        "images": ("test_image2.jpg", image2, "image/jpeg")
+    }
+    response=await client.post("/api/v1/emotions/",files=files)
+    assert response.status_code==201
+    res_data=response.json()
+    assert "The person in test_image2.jpg has the expression" in res_data
+    assert "The person in test_image2.jpg has the expression" in res_data
+    
+async def upload_manymimage_emotion_large_image_fail(client):
+    image1=b"x"*(10 * 1024 * 1024 + 1)
+    files = {"images": ("test_image.jpg",image1, "image/jpeg")}
+    response=await client.post("/api/v1/emotions/",files=files)
+    assert response.status_code==400
+    assert response.json()=={"The image test_image1.jpg exceeds 10MB"}
     
