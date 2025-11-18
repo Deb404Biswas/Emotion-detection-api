@@ -36,7 +36,6 @@ async def retrieve_emotions(user: current_user):
     
 @router.get("/{id}",status_code=status.HTTP_200_OK)
 async def retrieve_emotions_id(id:str,user: current_user):
-    try:
         provided_id=ObjectId(id)
         emotion=await DatabaseConnect.emotion_collection_find_one_id(provided_id)
         if emotion is None:
@@ -47,8 +46,6 @@ async def retrieve_emotions_id(id:str,user: current_user):
         if 'user_id' in emotion:
             emotion['user_id']=str(emotion.pop('user_id'))
         return emotion
-    except Exception as e:
-        raise HTTPException(status_code=500,detail=f"Unhandled exception:{e}")
     
 
 @router.post("/",status_code=status.HTTP_201_CREATED)
