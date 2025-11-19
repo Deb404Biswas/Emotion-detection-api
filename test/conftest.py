@@ -18,14 +18,12 @@ def override_current_user():
     return {'username': 'test_user', '_id': ObjectId(mock_user_id_str)}
 
 
-# Mark all async tests to use session-scoped loop
 def pytest_collection_modifyitems(items):
     pytest_asyncio_tests = (item for item in items if is_async_test(item))
     session_scope_marker = pytest.mark.asyncio(loop_scope="session")
     for async_test in pytest_asyncio_tests:
         async_test.add_marker(session_scope_marker, append=False)
 
-# Session-scoped event loop
 @pytest.fixture(scope="session")
 def event_loop():
     policy = asyncio.get_event_loop_policy()
@@ -109,7 +107,6 @@ async def client(mongo_client):
     
 @pytest.fixture(scope="function")
 async def auth_client(mongo_client):
-    """HTTP client for auth endpoints without authentication override"""
     import src.api.routers.auth as auth_module
     original_db = auth_module.DatabaseConnect
     auth_module.DatabaseConnect = TestDatabaseConnect

@@ -87,7 +87,6 @@ async def test_upload_emotion_id_pass(mock_emotion_service,client):
     response=await client.post("/api/v1/emotions/",files=file)
     assert response.status_code==201
     res_data = response.json()
-    # assert 'test_image.jpg' in res_data
 
 async def test_update_emotion_id_largeimage(client):
     test_id=ObjectId()
